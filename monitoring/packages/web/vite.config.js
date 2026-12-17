@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
   build: {
-    // echarts (geo + scatter + bar + pie) is ~520 kB on its own and isolated in
+    // echarts 6 (geo + scatter + bar + pie) is ~570 kB on its own and isolated in
     // its own cacheable chunk below; raise the limit so the warning reflects
     // real regressions, not this expected vendor size.
     chunkSizeWarningLimit: 600,
