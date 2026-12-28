@@ -34,10 +34,11 @@ Single Cognito User Pool managing authentication for multiple apps with per-app 
 
 ## Apps
 
-| App              | Client          | Group           |
-| ---------------- | --------------- | --------------- |
-| Card Games Score | cardgames-score | cardgames-score |
-| Visual Resumes   | visual-resumes  | visual-resumes  |
+| App                     | Client                  | Group                   | Sign-in allowed            |
+| ----------------------- | ----------------------- | ----------------------- | -------------------------- |
+| Card Games Score        | cardgames-score         | cardgames-score         | Google, email and password |
+| Visual Resumes          | visual-resumes          | visual-resumes          | Google, email and password |
+| Marvel Comics Companion | marvel-comics-companion | marvel-comics-companion | Google only                |
 
 App client IDs stored in single SSM parameter: `platform.idp.app-clients` (JSON map: appName -> clientId)
 

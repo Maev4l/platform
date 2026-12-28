@@ -194,13 +194,64 @@ resource "aws_cognito_user_group" "visual_resumes" {
   description  = "Approved users for visual-resumes"
 }
 
+# =============================================================================
+# Marvel Comics Companion
+# =============================================================================
+
+resource "aws_cognito_user_pool_client" "marvel_comics_companion" {
+  name         = "marvel-comics-companion"
+  user_pool_id = aws_cognito_user_pool.idp.id
+
+  # Google only: the pool does not verify email addresses at sign-up, and only an admin can
+  # reset a password, so this app offers no email and password sign-in.
+  supported_identity_providers = ["Google"]
+
+  # Without an explicit list, Cognito also accepts password sign-in through its API. Only
+  # the refresh of an existing session is needed next to the hosted UI.
+  explicit_auth_flows = ["ALLOW_REFRESH_TOKEN_AUTH"]
+
+  callback_urls = [
+    "https://marvel-comics-companion.isnan.eu/",
+    "http://localhost:5190/"
+  ]
+
+  logout_urls = [
+    "https://marvel-comics-companion.isnan.eu/",
+    "http://localhost:5190/"
+  ]
+
+  allowed_oauth_flows                  = ["code"]
+  allowed_oauth_scopes                 = ["openid", "email", "profile"]
+  allowed_oauth_flows_user_pool_client = true
+
+  # Cognito refresh tokens have absolute (non-sliding) expiry. 1 year keeps users
+  # signed in long enough for daily-use scenarios while still rotating credentials yearly.
+  refresh_token_validity = 365
+  access_token_validity  = 60
+  id_token_validity      = 60
+  token_validity_units {
+    refresh_token = "days"
+    access_token  = "minutes"
+    id_token      = "minutes"
+  }
+
+  depends_on = [aws_cognito_identity_provider.google]
+}
+
+resource "aws_cognito_user_group" "marvel_comics_companion" {
+  name         = "marvel-comics-companion"
+  user_pool_id = aws_cognito_user_pool.idp.id
+  description  = "Approved users for Marvel Comics Companion"
+}
+
 # Store all app client IDs in single SSM parameter (breaks Terraform dependency cycle)
 # Map format: appName -> clientId
 resource "aws_ssm_parameter" "app_clients" {
   name = "platform.idp.app-clients"
   type = "String"
   value = jsonencode({
-    "cardgames-score" = aws_cognito_user_pool_client.cardgames_score.id
-    "visual-resumes"  = aws_cognito_user_pool_client.visual_resumes.id
+    "cardgames-score"         = aws_cognito_user_pool_client.cardgames_score.id
+    "visual-resumes"          = aws_cognito_user_pool_client.visual_resumes.id
+    "marvel-comics-companion" = aws_cognito_user_pool_client.marvel_comics_companion.id
   })
 }
