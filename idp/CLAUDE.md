@@ -47,6 +47,9 @@ App client IDs stored in single SSM parameter: `platform.idp.app-clients` (JSON 
 1. Create `aws_cognito_user_pool_client` in cognito.tf
 2. Create `aws_cognito_user_group` in cognito.tf
 3. Add entry to `aws_ssm_parameter.app_clients` in cognito.tf
+4. Add entry to `aws_cognito_managed_login_branding.default` in cognito.tf: the domain uses managed login, where a client without a style has no sign-in pages
+
+An app that sends `prompt=select_account` with `identity_provider=Google` makes Google show its account list. Only managed login forwards it, not the classic hosted UI.
 
 Example for "my-new-app":
 

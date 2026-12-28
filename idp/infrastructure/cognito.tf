@@ -71,6 +71,24 @@ resource "aws_cognito_user_pool_domain" "idp_domain" {
   domain          = "platform-idp-auth.isnan.eu"
   user_pool_id    = aws_cognito_user_pool.idp.id
   certificate_arn = data.aws_acm_certificate.wildcard_isnan.arn
+
+  # Managed login (2) instead of the classic hosted UI (1): only managed login forwards
+  # prompt=select_account to Google, which lets a person choose another Google account.
+  managed_login_version = 2
+}
+
+# With managed login, a client without a style has no sign-in pages at all, so every client
+# gets the default one. Apps that send people straight to Google never show these pages.
+resource "aws_cognito_managed_login_branding" "default" {
+  for_each = {
+    "cardgames-score"         = aws_cognito_user_pool_client.cardgames_score.id
+    "visual-resumes"          = aws_cognito_user_pool_client.visual_resumes.id
+    "marvel-comics-companion" = aws_cognito_user_pool_client.marvel_comics_companion.id
+  }
+
+  user_pool_id                = aws_cognito_user_pool.idp.id
+  client_id                   = each.value
+  use_cognito_provided_values = true
 }
 
 # Google OAuth credentials from SSM Parameter Store
