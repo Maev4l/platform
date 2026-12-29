@@ -5,7 +5,8 @@ runs on AWS in `eu-central-1` and is provisioned with **Terraform**.
 
 The pieces are loosely coupled through a single **`alerting-events` SNS topic**:
 producers publish a shared message; the `alerter` consumes it and delivers to
-Slack.
+Slack. In the other direction, decisions taken with Slack buttons come back on the
+**`alerting-responses`** SNS topic, which `idp` subscribes to.
 
 ```
                           publish notifications.Message
@@ -20,7 +21,7 @@ Slack.
 | -------------------- | ----------------------------- | -------------------------------------------------------------- |
 | `notifications`      | Go library                    | Shared SNS message contract for the alerting pipeline.         |
 | `users-management`   | Go library + default Lambda   | Reusable Cognito trigger handler.                              |
-| `idp`                | Lambda + infra                | Cognito user pool with per-app, admin-approval sign-up flow.   |
+| `idp`                | Lambdas + infra               | Cognito user pool with per-app, admin-approval sign-up flow.   |
 | `alerter`            | Lambda + infra                | Routes `alerting-events` messages to Slack (Markdown-aware).   |
 | `cost-report`        | Lambda + infra                | Weekly AWS Cost Explorer summary posted to Slack.              |
 | `monitoring`         | Go binary + React SPA + infra | Local CloudFront access-log analytics dashboard over Athena.   |
@@ -34,7 +35,8 @@ A tiny Go library (`github.com/Maev4l/platform/notifications`) defining the
 single `Message` struct published to the `alerting-events` topic. One source of
 truth so producers and the `alerter` consumer can never drift. Fields: `target`
 (routing key, e.g. `slack`), `source`, `sourceDescription`, `content` (Markdown
-by default), and `format` (`markdown` | `plain`).
+by default), `format` (`markdown` | `plain`), and `interactive` (optional
+buttons).
 
 ### `users-management` — reusable Cognito handler
 
@@ -45,15 +47,16 @@ main consumer.
 
 ### `idp` — identity provider
 
-The platform's Cognito user pool Lambda. Wires the `users-management` handler
-into Cognito triggers (`pre_sign_up`, `post_confirmation`,
-`post_authentication`, `pre_token_generation`) to implement a **per-app approval
-workflow**: users self-register, and an admin approves them per application by
-adding them to a Cognito group. App → client-id mappings are read from SSM
-(`platform.idp.app-clients`); each sign-up and each unapproved access attempt
-publishes a Slack notification containing the ready-to-run `aws cognito-idp
-admin-add-user-to-group …` command. Includes Terraform for the pool, ACM,
-Route53, and IAM.
+The platform's Cognito user pool and its two Lambdas. The first wires the
+`users-management` handler into Cognito triggers (`pre_sign_up`,
+`post_confirmation`, `post_authentication`, `pre_token_generation`) to implement
+a **per-app approval workflow**: users self-register, and an admin approves them
+per application. Each access request is one Slack message with **Approve** and
+**Deny** buttons; the second Lambda applies the click, adding the user to the
+app's Cognito group or, on a denial, dropping the request (and deleting an account
+that holds no other access or pending request). App → client-id mappings are read
+from SSM (`platform.idp.app-clients`). Includes Terraform for the pool, ACM,
+Route53, SNS subscription and IAM. See [`idp/CLAUDE.md`](idp/CLAUDE.md).
 
 ### `alerter` — Slack delivery
 
@@ -100,7 +103,7 @@ cache it replaces. See [`aws-emulator/README.md`](aws-emulator/README.md).
 platform/
 ├── notifications/     # shared Go library (SNS message contract)
 ├── users-management/  # reusable Cognito handler library + default Lambda
-├── idp/               # Cognito IdP Lambda + infrastructure
+├── idp/               # Cognito IdP Lambdas + infrastructure
 ├── alerter/           # SNS → Slack Lambda + infrastructure
 ├── cost-report/       # weekly AWS cost Lambda + infrastructure
 ├── monitoring/        # CloudFront log analytics (Go binary + web + infra)
